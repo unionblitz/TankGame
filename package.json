@@ -1,18 +1,30 @@
 {
-  "name": "Shooter",
-  "version": "0.0.0",
-  "description": "Shooter",
-  "main": "app.js",
-  "author": {
-    "name": "ssaltzman",
-    "email": ""
+  "name": "tank-game",
+  "version": "2.0.0",
+  "description": "Multiplayer 2D tank shooter: Node, Socket.IO and Canvas",
+  "private": true,
+  "type": "module",
+  "author": "ssaltzman",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch-path=server --watch-path=shared server/main.ts",
+    "build": "vite build",
+    "start": "node server/main.ts --production",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "express": "3.4.4",
-    "jade": "*",
-    "stylus": "*",
-	"jshtml-express": "*",
-	"socket.io": "*",
-	"extend": "*"
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "socket.io-client": "^4.8.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }
