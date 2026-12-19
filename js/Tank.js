@@ -108,6 +108,11 @@ Tank.prototype.TakeDamage = function (hit) {
             
     this.damage += 0.15;
     if (this.damage > 1.0) { this.damage = 1.0; }
+
+    // the server never calls Update() (that also shifts x/y for the dead
+    // sprite, which only the client should do), so mark the tank destroyed
+    // here; UpdatePosition, Fire Missile, collisions and missile hits use it
+    this.isExploded = (this.damage >= 1.0);
 };
 
 Tank.prototype.Draw = function () {
