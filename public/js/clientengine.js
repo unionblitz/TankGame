@@ -17,66 +17,33 @@ function ClientEngine() {
 		global_socket_id = data.socketId; 
 	});
 	
+	// the server sends ~22 snapshots a second. Keep a short buffer of them and
+	// draw slightly in the past so there are always two to blend between
+	// (see BuildRenderState), instead of jumping on each packet.
 	this.socket.on("LoadDrawData", function(data){
-		if(self.clientTank != null){
-			
-			var newTankList = [];
-			
-			data.gameData.tanks.forEach(function(dataTank, arr, ix){
-				
-				if (dataTank.socketId == self.socketId){
-					$.extend(self.clientTank, dataTank);
-				}
-				
-				//Helpers.Log(player.socketId + ": " + player.tank.angle + "; " + player.tank.gun.angle);
-				
-				var theTank = new Tank(
-					dataTank.x, 
-					dataTank.y, 
-					dataTank.color,
-					dataTank.angle, 
-					dataTank.socketId, 
-					dataTank.userName
-				);
-				
-				theTank.gun.angle = -Helpers.GetRadians(dataTank.angle);
-				
-				newTankList.push(theTank);
-				
-			});
-		
-			self.tanks = newTankList;
-			
-			self.v2Missiles = [],
-			self.v2Explosions = [];
-			
-			data.gameData.draw.missiles.forEach(function(obj, ix, arr){
-				var v2Missile = new V2_Missile(obj);
-				if(!v2Missile.remove){
-					//console.log("remove missile #" + (ix+1));
-					self.v2Missiles.push(v2Missile);
-				} 
-			});
-			
-			data.gameData.draw.explosions.forEach(function(obj, ix, arr){
-				var v2Explosion = new V2_Explosion(obj);
-				if(!v2Explosion.remove){
-					//console.log("remove explosion #" + (ix+1));
-					self.v2Explosions.push(v2Explosion);
-				} 
-			});
-			
-			data.gameData.damage.forEach(function(obj, ix, arr){
-				self.tanks.forEach(function(objTank, ixTank, arrTanks){
-					if(objTank.socketId == obj.socketId){
-						objTank.damage = obj.damage;
-						objTank.hits = obj.hits;
-					}
-				});
-			});
-			
-			//console.log(self.v2Missiles.length + " vs " + data.gameData.draw.missiles.length);
+		var gameData = data.gameData,
+			now = Date.now(),
+			offsetSample = now - gameData.t;
+
+		// offset between the server clock and ours, plus the one-way trip.
+		// Take the smallest sample seen (least delayed packet), and let it creep
+		// up slowly in case the route gets slower.
+		if (self.serverClockOffset === null || offsetSample < self.serverClockOffset) {
+			self.serverClockOffset = offsetSample;
+		} else {
+			self.serverClockOffset += (offsetSample - self.serverClockOffset) * 0.02;
 		}
+
+		self.snapshots.push({
+			t: gameData.t,
+			tanks: gameData.tanks,
+			damage: gameData.damage,
+			missiles: gameData.draw.missiles,
+			explosions: gameData.draw.explosions
+		});
+		if (self.snapshots.length > 60) { self.snapshots.shift(); } // e.g. still on the login screen
+
+		self.ReconcileClientTank(gameData.tanks);
 	});
 	
 	// when user chooses tank, 
@@ -87,7 +54,7 @@ function ClientEngine() {
 			data.randX, 
 			data.randY, 
 			data.color,
-			data.randAngle, 
+			data.angle, 
 			data.socketId, 
 			data.userName
 		);
@@ -109,10 +76,6 @@ function ClientEngine() {
 		var newTankList = [];
 		
 		data.players.forEach(function(player, arr, ix){
-			
-			if (player.socketId == self.socketId){
-				$.extend(self.clientTank, player.tank);
-			}
 			
 			//Helpers.Log(player.socketId + ": " + player.tank.angle + "; " + player.tank.gun.angle);
 			
@@ -159,6 +122,15 @@ function ClientEngine() {
     this.KEY_SHIFT = 16;
 
     this.clientTank = null;
+
+    // rendering / networking state
+    this.snapshots = [];            // buffered LoadDrawData packets
+    this.serverClockOffset = null;  // client clock - server clock (ms), incl. latency
+    this.inputSeq = 0;              // sequence number of the last UpdatePosition sent
+    this.pendingInputs = {};        // seq -> position we sent, until the server confirms it
+    this.lastSent = null;
+    this.lastSentAt = 0;
+    this.lastFrameAt = null;
 
     /*
     var xRange = { min: 100, max: 550 },
@@ -217,6 +189,8 @@ ClientEngine.prototype.Clear = function () {
 };
 
 ClientEngine.prototype.Update = function () {
+
+	this.BuildRenderState();
 	
 	/*
     this.missiles.forEach(function (obj, ix, arr) {
@@ -365,7 +339,13 @@ ClientEngine.prototype.Queue = function () {
 
         }
 
-        var speed = global_keystate[this.KEY_SHIFT] ? 3 : 1;
+        // movement was tuned at 1px (3px with shift) per frame on a 60Hz
+        // screen; scale by elapsed time so it's the same speed at any frame rate
+        var frameNow = window.performance.now(),
+            frameSecs = this.lastFrameAt === null ? 0 : Math.min((frameNow - this.lastFrameAt) / 1000, 0.1);
+        this.lastFrameAt = frameNow;
+
+        var speed = (global_keystate[this.KEY_SHIFT] ? 3 : 1) * 60 * frameSecs;
             
         var newTankAngle = null, newTankX = null, newTankY;
 
@@ -433,16 +413,7 @@ ClientEngine.prototype.Queue = function () {
             }
         }
 		
-        if (this.clientTank != null && !isNaN(newTankAngle)) {
-
-            var priorTankVals = {
-                angle: this.clientTank.angle,
-                y: this.clientTank.y,
-                x: this.clientTank.x,
-                gunAngle: -this.clientTank.angle,
-                gunY: this.clientTank.gun.y,
-                gunX: this.clientTank.gun.x
-            };
+        if (newTankAngle != null && !this.clientTank.isExploded) {
 
             if (newTankX < 0) { newTankX = this.clientTank.x; }
             if (newTankY < 0) { newTankY = this.clientTank.y; }
@@ -453,48 +424,28 @@ ClientEngine.prototype.Queue = function () {
             if (newTankX < 0) { newTankX = 1; }
             if (newTankY < 0) { newTankY = 1; }
 
-            if (newTankAngle != null) {
+            // move our own tank right away instead of waiting for the server
+            // to echo it back; ReconcileClientTank corrects it if the server
+            // disagrees (e.g. it rejected the move)
+            var priorTankVals = { angle: this.clientTank.angle, y: this.clientTank.y, x: this.clientTank.x };
 
-				//console.log("Move tank... a: " + newTankAngle + "; x: " + newTankX + "; y: " + newTankY);
+            this.SetClientTankPosition(newTankX, newTankY, newTankAngle);
 
-				global_socket.emit("UpdatePosition", {
-					angle : newTankAngle,
-					y : newTankY,
-					x : newTankX
-				});
+            // same collision rule as the server, so we don't drive into a
+            // tank only to be snapped back a round trip later
+            var clientTank = this.clientTank,
+                clientTankPolygonCoords = clientTank.GetPolygonCoords();
 
-				/*
-                this.clientTank.angle = newTankAngle;
-                this.clientTank.y = newTankY;
-                this.clientTank.x = newTankX;
-                this.clientTank.gun.angle = -newTankAngle;
-                this.clientTank.gun.y = newTankY;
-                this.clientTank.gun.x = newTankX;
-				
-                var firstTankPolygonCoords = this.clientTank.GetPolygonCoords();
-            
-                this.tanks.forEach(function (obj, ix, arr) {
-                    if (obj != self.clientTank && !obj.isExploded && !isNaN(firstTankPolygonCoords[0].x)) {
-
-                        secondTankPolygonCoords = obj.GetPolygonCoords();
-
-                        if (Helpers.DoPolygonsIntersect(firstTankPolygonCoords, secondTankPolygonCoords)) {
-                            console.log(firstTankPolygonCoords[0].x);
-                            self.clientTank.angle = priorTankVals.angle;
-                            self.clientTank.y = priorTankVals.y;
-                            self.clientTank.x = priorTankVals.x;
-                            self.clientTank.gun.angle = priorTankVals.gunAngle;
-                            self.clientTank.gun.y = priorTankVals.gunY;
-                            self.clientTank.gun.x = priorTankVals.gunX;
-                        }
-                    }
-                });
-
-				*/
-
-            }
-
+            this.tanks.forEach(function (obj, ix, arr) {
+                if (obj.socketId != clientTank.socketId && !obj.isExploded && obj.width > 0
+                    && !isNaN(clientTankPolygonCoords[0].x)
+                    && Helpers.DoPolygonsIntersect(clientTankPolygonCoords, obj.GetPolygonCoords())) {
+                    self.SetClientTankPosition(priorTankVals.x, priorTankVals.y, priorTankVals.angle);
+                }
+            });
         }
+
+        this.SendClientTankPosition(frameNow);
 
 		/*
         this.missiles.forEach(function (obj, ix, arr) {
@@ -560,6 +511,166 @@ ClientEngine.prototype.Queue = function () {
 
     window.requestAnimationFrame(function () {
         self.Loop()
+    });
+};
+
+ClientEngine.INPUT_SEND_HZ = 30;     // how often our position goes to the server
+ClientEngine.INTERP_DELAY_MS = 100;  // how far in the past other objects are drawn (~2 server updates)
+
+ClientEngine.prototype.SetClientTankPosition = function (x, y, angle) {
+    this.clientTank.x = x;
+    this.clientTank.y = y;
+    this.clientTank.angle = angle;
+    this.clientTank.gun.x = x;
+    this.clientTank.gun.y = y;
+    this.clientTank.gun.angle = -angle;
+};
+
+// send our position at a fixed rate (and only when it changed), instead of
+// once per animation frame
+ClientEngine.prototype.SendClientTankPosition = function (now) {
+    var tank = this.clientTank,
+        interval = 1000 / ClientEngine.INPUT_SEND_HZ;
+
+    if (now - this.lastSentAt < interval) { return; }
+    if (this.lastSent && this.lastSent.x == tank.x && this.lastSent.y == tank.y && this.lastSent.angle == tank.angle) { return; }
+
+    var seq = ++this.inputSeq;
+    this.lastSent = { x: tank.x, y: tank.y, angle: tank.angle };
+    this.pendingInputs[seq] = this.lastSent;
+    // step by whole intervals so frame timing doesn't push the rate below 30/s
+    this.lastSentAt = Math.max(this.lastSentAt + interval, now - interval);
+
+    global_socket.emit("UpdatePosition", {
+        angle: tank.angle,
+        y: tank.y,
+        x: tank.x,
+        seq: seq
+    });
+};
+
+// compare what the server says about our tank with what we predicted, and
+// snap to the server's position only when it really disagrees
+ClientEngine.prototype.ReconcileClientTank = function (serverTanks) {
+    var self = this,
+        tank = this.clientTank,
+        serverTank = null;
+
+    if (tank == null) { return; }
+
+    serverTanks.forEach(function (obj) {
+        if (obj.socketId == self.socketId) { serverTank = obj; }
+    });
+    if (serverTank == null) { return; }
+
+    var lastSeq = serverTank.lastSeq || 0,
+        expected = this.pendingInputs[lastSeq];
+
+    for (var seq in this.pendingInputs) {
+        if (Number(seq) <= lastSeq) { delete this.pendingInputs[seq]; }
+    }
+
+    var differs = function (a) {
+        var dAngle = Math.abs(Helpers.GetRadians(serverTank.angle) - a.angle);
+        return !(Math.abs(serverTank.x - a.x) < 0.5 && Math.abs(serverTank.y - a.y) < 0.5 && dAngle < 0.01);
+    };
+
+    var shouldSnap = expected
+        ? differs(expected)  // server didn't accept the move we sent (e.g. collision)
+        : (Object.keys(this.pendingInputs).length == 0 && differs(tank)); // nothing in flight, e.g. just spawned
+
+    if (shouldSnap) {
+        this.SetClientTankPosition(serverTank.x, serverTank.y, Helpers.GetRadians(serverTank.angle));
+        this.pendingInputs = {};
+        this.lastSent = { x: tank.x, y: tank.y, angle: tank.angle };
+    }
+};
+
+// pick the two buffered snapshots around "now - INTERP_DELAY_MS" (in server
+// time) and blend between them, so other tanks and missiles move smoothly
+// at any frame rate no matter when packets arrive
+ClientEngine.prototype.BuildRenderState = function () {
+    var self = this,
+        snapshots = this.snapshots;
+
+    if (this.clientTank == null || snapshots.length == 0) { return; }
+
+    var renderT = Date.now() - this.serverClockOffset - ClientEngine.INTERP_DELAY_MS;
+
+    // drop snapshots we've moved past (keep the one just before renderT)
+    while (snapshots.length > 2 && snapshots[1].t <= renderT) { snapshots.shift(); }
+
+    var older = snapshots[0],
+        newer = snapshots.length > 1 && older.t <= renderT ? snapshots[1] : null,
+        latest = snapshots[snapshots.length - 1],
+        alpha = 0;
+
+    if (newer) { alpha = Math.max(0, Math.min(1, (renderT - older.t) / (newer.t - older.t))); }
+
+    var lerp = function (a, b) { return a + (b - a) * alpha; },
+        findBy = function (list, match) {
+            for (var i = 0; list && i < list.length; i++) { if (match(list[i])) { return list[i]; } }
+            return null;
+        },
+        applyDamage = function (tank, damageList) {
+            var dmg = findBy(damageList, function (d) { return d.socketId == tank.socketId; });
+            if (dmg) { tank.damage = dmg.damage; tank.hits = dmg.hits; }
+        };
+
+    var newTankList = [];
+
+    older.tanks.forEach(function (dataTank) {
+
+        // our own (living) tank is drawn where we predicted it, with the
+        // newest damage info so it stops moving as soon as it's destroyed
+        if (dataTank.socketId == self.socketId) {
+            applyDamage(self.clientTank, latest.damage);
+            self.clientTank.playerName = dataTank.userName;
+            if (self.clientTank.damage < 1.0) {
+                newTankList.push(self.clientTank);
+                return;
+            }
+        }
+
+        var next = newer ? findBy(newer.tanks, function (t) { return t.socketId == dataTank.socketId; }) : null,
+            x = next ? lerp(dataTank.x, next.x) : dataTank.x,
+            y = next ? lerp(dataTank.y, next.y) : dataTank.y,
+            angle = next && alpha >= 0.5 ? next.angle : dataTank.angle;
+
+        var theTank = new Tank(x, y, dataTank.color, angle, dataTank.socketId, dataTank.userName);
+        theTank.gun.angle = -Helpers.GetRadians(angle);
+        applyDamage(theTank, older.damage);
+
+        newTankList.push(theTank);
+    });
+
+    this.tanks = newTankList;
+
+    this.v2Missiles = [];
+    older.missiles.forEach(function (obj) {
+        if (obj.remove) { return; }
+
+        var next = newer ? findBy(newer.missiles, function (m) { return m.id == obj.id && m.fromTankId == obj.fromTankId; }) : null;
+
+        if (next) {
+            obj = $.extend(true, {}, obj, {
+                xCenter: lerp(obj.xCenter, next.xCenter),
+                yCenter: lerp(obj.yCenter, next.yCenter),
+                flameInfo: {
+                    xCenter: lerp(obj.flameInfo.xCenter, next.flameInfo.xCenter),
+                    yCenter: lerp(obj.flameInfo.yCenter, next.flameInfo.yCenter)
+                }
+            });
+        }
+
+        self.v2Missiles.push(new V2_Missile(obj));
+    });
+
+    // explosions don't move; show the frame from the nearer snapshot
+    this.v2Explosions = [];
+    (newer && alpha >= 0.5 ? newer : older).explosions.forEach(function (obj) {
+        var v2Explosion = new V2_Explosion(obj);
+        if (!v2Explosion.remove) { self.v2Explosions.push(v2Explosion); }
     });
 };
 

@@ -212,6 +212,10 @@ io.sockets.on('connection', function (socket) {
 		thePlayer.tank.gun.angle = gunAngle;
 		thePlayer.tank.gun.x = gunX;
 		thePlayer.tank.gun.y = gunY;
+
+		// echoed back in LoadDrawData so the client knows which of its
+		// moves the server has applied (see ReconcileClientTank)
+		if (typeof data.seq === "number") { thePlayer.lastSeq = data.seq; }
 		
 		 var playerTankPolygonCoords = thePlayer.tank.GetPolygonCoords();
             
@@ -270,6 +274,15 @@ io.sockets.on('connection', function (socket) {
 //-------------------------------------------------------------------
 // RUN THROUGH THE GAME LOOP (UPDATE, DRAW, QUEUE... REPEAT)
 //-------------------------------------------------------------------
+
+// setInterval takes milliseconds. The loops used to pass 1 / 66 and 1 / 22,
+// which Node rounds up to 1ms, so the server sent the whole game state to
+// every client about 1,000 times a second (issue #2).
+var PHYSICS_HZ = Number(process.env.PHYSICS_HZ) || 66,
+	BROADCAST_HZ = Number(process.env.BROADCAST_HZ) || 22,
+	PHYSICS_TICK_MS = 1000 / PHYSICS_HZ,
+	BROADCAST_TICK_MS = 1000 / BROADCAST_HZ;
+
 var gameData = {
 	damage: [],
 	tanks: [],
@@ -375,6 +388,7 @@ setInterval(function(){
 			angle: playerTank.angle,
 			socketId: objPlayer.socketId,
 			userName: objPlayer.userName,
+			lastSeq: objPlayer.lastSeq || 0
 		});
 		gameData.damage.push({
 			socketId: objPlayer.socketId,
@@ -386,18 +400,25 @@ setInterval(function(){
 		
 	gameData.tanks = activePlayerTanks;
 		
-}, 1 / 66);
+}, PHYSICS_TICK_MS);
 
 //-------------------------------------------------------------------
 // server update loop
 //-------------------------------------------------------------------
 setInterval(function(){
-			
+
+	// only send what the client draws; gameData.queue and gameData.update
+	// stay on the server (a hit in queue carries the whole Tank object)
 	io.sockets.emit("LoadDrawData", {
-		gameData: gameData
+		gameData: {
+			t: Date.now(), // lets clients line snapshots up on one timeline
+			tanks: gameData.tanks,
+			damage: gameData.damage,
+			draw: gameData.draw
+		}
 	});
 
-}, 1 / 22);
+}, BROADCAST_TICK_MS);
 
 //#endregion
 
