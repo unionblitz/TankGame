@@ -1,54 +1,60 @@
 ﻿# Tank Game
 
-The Tank Game is a very basic 2D shooter game, using NodeJS, JavaScript and Canvas.  The purpose is to destroy opponent tanks by shooting missiles at them. 
+A small multiplayer 2D tank shooter. Pick a name and a tank, then destroy the other players' tanks with missiles. The game is written in TypeScript: a Node server with Socket.IO, and a Canvas client built with Vite.
 
-This game is driven by NodeJS via the server code (app.js).  The client side of this application receives broadcasts from the server and draws to the canvas via (clientengine.js).
+When a tank takes damage, the side that was hit shows damage, an explosion plays, and the tank's health bar fills with red. After seven hits the tank is destroyed and can no longer move or fire.
 
-When users enter the game, they are asked to supply a name and to choose a tank.  Then, they enter the match with their username right above their tank, and a health bar (the green bar).
+### Game controls
 
-When a tank takes damage, the portion of that tank will become visibly damaged.  An explosion will also appear after a missile impact on a tank or edge of the canvas.  Lastly, when a tank
-gets hit, the health bar will fill with red.  When the bar is entirely red, the tank is considered "exploded" and the user's controls should stop.
+Key                       | Action
+------------------------- | ------------
+<kbd>W</kbd> / <kbd>↑</kbd> | Up
+<kbd>S</kbd> / <kbd>↓</kbd> | Down
+<kbd>A</kbd> / <kbd>←</kbd> | Left
+<kbd>D</kbd> / <kbd>→</kbd> | Right
+<kbd>Shift</kbd>          | Speed boost
+<kbd>Space</kbd>          | Fire (hold to keep firing)
+<kbd>`</kbd>              | Show hitboxes and network stats
 
-### Game Controls
-Key              | Action
----------------- | ----------------
-[A], [LEFT KEY]  | Left
-[D], [RIGHT KEY] | RIGHT
-[W], [UP KEY]    | UP
-[S], [DOWN KEY]  | DOWN
-[SHIFT]          | SPEED BURST
-[SPACE]          | MISSILE
+## Running it
 
+You need Node.js 22.18 or newer (Node 24 or 26 LTS recommended). Node runs the TypeScript server directly, so there's no server build step.
 
------------------------------
-
-### Important Files
-
-[App.js](app.js) - The server side engine.
-
-[ClientEngine.js](/public/js/clientengine.js) - The client side engine.  This controls drawing to the canvas, and it handles keyboard events.
-
-[Globals.js](/public/js/globals.js) - global variables on the client side.  Specifically, the canvas object, the 2D context.
-   
-### Notes
-
-The client connects to whatever host served the page, so no URL change is needed.
-
-You will also want to ensure that you have opened up the port (in this case, port 1337) for nodeJS.  This may require a Firewall/DNS update.
-
-### Running it
-Needs Node.js 18 or newer.
-
-```
+```sh
 npm install
-npm start
+npm run dev        # http://localhost:1337, reloads when you change code
 ```
 
-Then open http://localhost:1337 (set `PORT` to use another port).
+For a deployment:
 
-### Requirements
-The Node packages are listed in [package.json](package.json):
-* [Express](https://expressjs.com/) - serves the page and static files
-* [Socket.IO](https://socket.io/) - real-time messages between the server and the browsers
+```sh
+npm run build      # bundles the client into dist/client
+npm start          # serves the game and dist/client on $PORT (default 1337)
+```
 
-A web browser that supports Canvas (most/all popular and modern browsers do).
+Other players on your network can join at `http://<your IP>:1337`; you may need to allow the port through your firewall.
+
+Other commands: `npm test` runs the tests and `npm run typecheck` checks types.
+
+### Testing with lag
+
+Add `?lag=200&jitter=50` to the page address to fake a 200ms round trip with up to 50ms of random variation each way. Open two windows, one with lag and one without, to see how the game feels on a slow connection. `?debug` turns on the hitbox and network overlay from the start.
+
+## How it works
+
+```
+shared/    game rules used by both sides: movement, missiles, hits (sim.ts)
+server/    Express + Socket.IO server and the authoritative game loop
+client/    the browser game: menus, prediction, interpolation, Canvas drawing
+art/       source art (Photoshop files and unused textures)
+```
+
+**The server decides everything.** Clients send only which keys are held, one numbered input per 1/60s step. The server runs the game at a fixed 60 steps a second, applies each player's inputs, moves missiles, decides hits, and sends the world to everyone 20 times a second. A client can't move faster or teleport by sending something different.
+
+**Your own tank moves instantly.** The client runs the same `stepTank` code from `shared/sim.ts` on its own inputs straight away. Each snapshot from the server says which of your inputs it has applied; the client starts from the server's position and replays the ones still in flight. Because both sides run the same code, the answer is normally identical. When it isn't (for example, another tank was in the way), the difference is blended out over a few frames.
+
+**Other tanks are drawn slightly in the past**, blended between the two snapshots either side of that moment, so they move smoothly however unevenly packets arrive. The delay is about 75ms on a steady connection and grows on a jittery one. Missiles and explosions carry their start time and velocity, so they're placed exactly, with no blending needed.
+
+Movement uses fixed time steps on both sides, so the game plays the same at 30, 60 or 144 frames a second.
+
+`client/src/netcode.test.ts` plays a server, two clients and a simulated network against each other in fake time, at several frame rates and connection qualities, and checks that your own tank is never corrected and the other player's tank never jumps or moves backwards.

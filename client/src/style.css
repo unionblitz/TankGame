@@ -1,0 +1,21 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  background: #aaa url("/img/main_bg.jpg") no-repeat center / cover;
+  overflow: hidden;
+}
+
+/* keep the 1000x800 field, shrinking it to fit smaller windows */
+canvas {
+  display: block;
+  width: min(1000px, 100vw, 125vh);
+  aspect-ratio: 1000 / 800;
+  box-shadow: 0 0 110px rgba(0, 0, 0, 0.85);
+  background: #000;
+}
