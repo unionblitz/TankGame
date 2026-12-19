@@ -32,17 +32,23 @@ Key              | Action
    
 ### Notes
 
-You will want to change the "socketUrl" in the [Globals.js](/public/js/globals.js) file to point to your IP address.
+The client connects to whatever host served the page, so no URL change is needed.
 
 You will also want to ensure that you have opened up the port (in this case, port 1337) for nodeJS.  This may require a Firewall/DNS update.
 
+### Running it
+Needs Node.js 18 or newer.
+
+```
+npm install
+npm start
+```
+
+Then open http://localhost:1337 (set `PORT` to use another port).
+
 ### Requirements
-If you look into the [package.json](package.json) file, you will see what Node Package Modules (NPM) are used.  Here is a list (it might not be as up to date as the package.json file):
-* Latest NodeJS
-* NodeJS Module: Socket.IO
-* NodeJS Module: Jade
-* NodeJS Module: Stylus
-* NodeJS Module: JSHtml-Express
-* NodeJS Module: Extend
+The Node packages are listed in [package.json](package.json):
+* [Express](https://expressjs.com/) - serves the page and static files
+* [Socket.IO](https://socket.io/) - real-time messages between the server and the browsers
 
 A web browser that supports Canvas (most/all popular and modern browsers do).

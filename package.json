@@ -1,18 +1,21 @@
 {
-  "name": "Shooter",
+  "name": "shooter",
   "version": "0.0.0",
   "description": "Shooter",
   "main": "app.js",
+  "private": true,
   "author": {
     "name": "ssaltzman",
     "email": ""
   },
+  "scripts": {
+    "start": "node app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "express": "3.4.4",
-    "jade": "*",
-    "stylus": "*",
-	"jshtml-express": "*",
-	"socket.io": "*",
-	"extend": "*"
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
   }
 }
