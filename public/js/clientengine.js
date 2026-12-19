@@ -318,7 +318,10 @@ ClientEngine.prototype.Queue = function () {
         
 
     } else {
-        if (global_keystate[this.KEY_SPACE]) {
+        // once our tank is destroyed it can't fire (issue #1). Check damage, not
+        // isExploded: a destroyed client tank leaves this.tanks, so Update() no
+        // longer runs on it and isExploded never flips
+        if (global_keystate[this.KEY_SPACE] && this.clientTank && this.clientTank.damage < 1.0) {
 
             if (this.timer_missiles != null) {
                 clearTimeout(this.timer_missiles);
@@ -413,7 +416,7 @@ ClientEngine.prototype.Queue = function () {
             }
         }
 		
-        if (newTankAngle != null && !this.clientTank.isExploded) {
+        if (newTankAngle != null && this.clientTank.damage < 1.0) {
 
             if (newTankX < 0) { newTankX = this.clientTank.x; }
             if (newTankY < 0) { newTankY = this.clientTank.y; }

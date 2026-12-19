@@ -189,6 +189,13 @@ io.sockets.on('connection', function (socket) {
 			return false;
 		}
 		
+		// a destroyed tank stays where it was hit (issue #1); still record the
+		// seq so the client drops its pending moves and settles on our position
+		if (thePlayer.tank.isExploded) {
+			if (typeof data.seq === "number") { thePlayer.lastSeq = data.seq; }
+			return false;
+		}
+		
 		var priorTankVals = {
                 angle: thePlayer.tank.angle,
                 y: thePlayer.tank.y,
@@ -249,6 +256,8 @@ io.sockets.on('connection', function (socket) {
 	
 	// client wishes to fire a missile
 	socket.on("Fire Missile", function(data){
+		// no tank yet, or it has been destroyed (issue #1)
+		if (!thePlayer.tank || thePlayer.tank.isExploded) { return false; }
 		console.log(thePlayer.userName + " is firing a missile!");
 		missilesManager.Add(thePlayer.tank);
 		console.log("Total missiles now: " + missilesManager.missiles.length);
