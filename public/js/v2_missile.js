@@ -32,12 +32,6 @@ function V2_Missile(nodeData) {
     this.direction = nodeData.direction;
 	this.flameInfo = nodeData.flameInfo;
    
-	console.log(
-		"Create new V2 " + this.fromTankColor + " Missile; " 
-		+ "NodeAngle: " + nodeData.angle + "; "
-		+ "Degree: " + degree + "; "
-		+ "TankAngle: " + this.fromTankAngle);
-   
 	this.remove = nodeData.remove;
 }
 

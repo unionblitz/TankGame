@@ -80,7 +80,7 @@ Tank.prototype.GetPolygonCoords = function () {
         tankCorners.x2, tankCorners.y2,
         tankCorners.x3, tankCorners.y3,
         tankCorners.x4, tankCorners.y4,
-        -this.angle);
+        -Helpers.GetRadians(this.angle)); // server keeps tank angles in degrees
             
     return [
         { x: newTankCoords.x1, y: newTankCoords.y1 },

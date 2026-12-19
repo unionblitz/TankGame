@@ -163,6 +163,7 @@ Missile.prototype.Draw = function () {
 	var xyCorners = this.GetXYCorners();
 	
 	var result = {
+		id: this.id,
 		remove: this.remove,
 		width: this.width,
 		height: this.height,

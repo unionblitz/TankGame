@@ -212,6 +212,10 @@ io.sockets.on('connection', function (socket) {
 		thePlayer.tank.gun.angle = gunAngle;
 		thePlayer.tank.gun.x = gunX;
 		thePlayer.tank.gun.y = gunY;
+
+		// echoed back in LoadDrawData so the client knows which of its
+		// moves the server has applied (see ReconcileClientTank)
+		if (typeof data.seq === "number") { thePlayer.lastSeq = data.seq; }
 		
 		 var playerTankPolygonCoords = thePlayer.tank.GetPolygonCoords();
             
@@ -384,6 +388,7 @@ setInterval(function(){
 			angle: playerTank.angle,
 			socketId: objPlayer.socketId,
 			userName: objPlayer.userName,
+			lastSeq: objPlayer.lastSeq || 0
 		});
 		gameData.damage.push({
 			socketId: objPlayer.socketId,
@@ -406,6 +411,7 @@ setInterval(function(){
 	// stay on the server (a hit in queue carries the whole Tank object)
 	io.sockets.emit("LoadDrawData", {
 		gameData: {
+			t: Date.now(), // lets clients line snapshots up on one timeline
 			tanks: gameData.tanks,
 			damage: gameData.damage,
 			draw: gameData.draw
