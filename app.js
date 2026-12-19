@@ -4,13 +4,9 @@ var Configs = require("./config");
 
 //#region includes
 var express = require('express'),
-    jshtml = require("jshtml-express"),
-    routes = require('./routes'),
-    user = require('./routes/user'),
-    extend = require('extend'),
-    routes_test = require('./routes/test'),
     http = require('http'),
-    path = require('path');
+    path = require('path'),
+    { Server } = require('socket.io');
 
 //#endregion
 
@@ -19,40 +15,20 @@ var express = require('express'),
 // setup server/engines 
 var app = express(),
     server = http.createServer(app),
-    isDevelopment = 'development' == app.get('env'),
-    io = require("socket.io").listen(server, {log: isDevelopment});
+    io = new Server(server);
 	
 app.set('port', process.env.PORT || 3000);
-app.set('views', path.join(__dirname, 'views'));
-app.engine("jshtml", jshtml);
-app.set("view engine", "jshtml");
 
-app.use(express.favicon());
-app.use(express.logger('dev'));
-app.use(express.json());
-app.use(express.urlencoded());
-app.use(express.methodOverride());
-app.use(app.router);
-app.use(require('stylus').middleware(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public')));
 
-
-// development only
-if (isDevelopment) {
-  app.use(express.errorHandler());
-}
-
+// the views are plain HTML (they used to go through jshtml-express, which
+// has been removed from npm, but they never used any template syntax)
 app.get('/', function(req, res) {
-    res.locals();
-    res.render('index');
+    res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
 
 app.get('/tank', function(req, res) {
-    res.locals({
-        title : 'Tank Game v1.0'
-    });
-
-    res.render('tank');
+    res.sendFile(path.join(__dirname, 'views', 'tank.html'));
 });
 //#endregion 
 
@@ -424,6 +400,6 @@ setInterval(function(){
 
 //#region start up server
 server.listen(app.get('port'), function(){
-  //console.log('Express server listening on port ' + app.get('port'));
+  console.log('Tank game running at http://localhost:' + app.get('port'));
 });
 //#endregion
