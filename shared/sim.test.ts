@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXPLOSION_MS, FIRE_COOLDOWN_MS, TANK_SPEED, TICK_HZ, WORLD_WIDTH } from "./constants.ts";
 import { bounds, polygonsIntersect, rotatedRect } from "./geometry.ts";
-import { applyInput, createWorld, HitZone, isDestroyed, Keys, stepTank, stepWorld, tankPolygon, type TankState, type World } from "./sim.ts";
+import { applyInput, createWorld, HitZone, isDestroyed, Keys, respawnTank, stepTank, stepWorld, tankPolygon, type Kill, type TankState, type World } from "./sim.ts";
 
 function tank(overrides: Partial<TankState> = {}): TankState {
   return { id: "a", name: "A", color: "red", x: 300, y: 300, rot: 0, damage: 0, hits: 0, ...overrides };
@@ -12,11 +12,13 @@ function addTank(world: World, t: TankState): TankState {
   return t;
 }
 
-function run(world: World, steps: number, inputs: Record<string, number> = {}): void {
+function run(world: World, steps: number, inputs: Record<string, number> = {}): Kill[] {
+  const kills: Kill[] = [];
   for (let i = 0; i < steps; i++) {
     for (const [id, keys] of Object.entries(inputs)) applyInput(world, id, keys);
-    stepWorld(world);
+    kills.push(...stepWorld(world));
   }
+  return kills;
 }
 
 describe("geometry", () => {
@@ -101,6 +103,26 @@ describe("missiles", () => {
     run(world, 60, { target: Keys.Left | Keys.Fire });
     expect({ x: target.x, y: target.y }).toEqual(before);
     expect(world.missiles.filter((m) => m.owner === "target")).toHaveLength(0);
+  });
+
+  it("reports who destroyed whom, once", () => {
+    const world = createWorld();
+    addTank(world, tank({ id: "shooter", x: 300, y: 200 }));
+    addTank(world, tank({ id: "target", x: 300, y: 500 }));
+    const kills: Kill[] = [];
+    for (let i = 0; i < 9; i++) kills.push(...run(world, (FIRE_COOLDOWN_MS / 1000) * TICK_HZ + 1, { shooter: Keys.Fire }));
+    kills.push(...run(world, 120));
+    expect(kills).toEqual([{ killer: "shooter", victim: "target" }]);
+  });
+
+  it("respawns a wreck repaired, clear of other tanks", () => {
+    const world = createWorld();
+    const other = addTank(world, tank({ id: "other", x: 500, y: 400 }));
+    const wreck = addTank(world, tank({ id: "wreck", damage: 1, hits: 15 }));
+    respawnTank(world, wreck);
+    expect(isDestroyed(wreck)).toBe(false);
+    expect(wreck.hits).toBe(0);
+    expect(polygonsIntersect(tankPolygon(wreck), tankPolygon(other))).toBe(false);
   });
 
   it("fires at most once per cooldown while fire is held", () => {

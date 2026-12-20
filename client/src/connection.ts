@@ -127,6 +127,10 @@ export class Connection {
     this.lag.out(() => this.socket.emit("input", inputs));
   }
 
+  respawn(): void {
+    this.lag.out(() => this.socket.emit("respawn"));
+  }
+
   private measurePing(): void {
     if (!this.socket.connected) return;
     const start = performance.now();

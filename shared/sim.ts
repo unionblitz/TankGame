@@ -233,13 +233,20 @@ function zoneOf(tank: TankState, p: Vec): number {
   return local.y < 0 ? HitZone.UpperRight : HitZone.LowerRight;
 }
 
-/** Advance missiles and explosions by one fixed step. */
-export function stepWorld(world: World): void {
+/** A tank destroyed by another tank's missile. */
+export interface Kill {
+  killer: string;
+  victim: string;
+}
+
+/** Advance missiles and explosions by one fixed step. Returns the tanks destroyed in it. */
+export function stepWorld(world: World): Kill[] {
   world.time += TICK_MS;
   const t = world.time;
 
   const living = [...world.tanks.values()].filter((tank) => !isDestroyed(tank));
   const flying: MissileState[] = [];
+  const kills: Kill[] = [];
 
   for (const m of world.missiles) {
     const tip = missileTip(m, t);
@@ -249,6 +256,7 @@ export function stepWorld(world: World): void {
     if (target) {
       target.hits |= zoneOf(target, tip);
       target.damage = Math.min(1, Math.round((target.damage + DAMAGE_PER_HIT) * 100) / 100);
+      if (isDestroyed(target)) kills.push({ killer: m.owner, victim: target.id });
       world.explosions.push({ id: world.nextId++, missile: m.id, x: tip.x, y: tip.y, rot: -missileRotation(m), t0: t });
       continue;
     }
@@ -266,6 +274,7 @@ export function stepWorld(world: World): void {
 
   world.missiles = flying;
   world.explosions = world.explosions.filter((e) => t - e.t0 < EXPLOSION_MS);
+  return kills;
 }
 
 /** Pick a spot for a new tank that doesn't overlap a living one. */
@@ -282,6 +291,13 @@ export function spawnPoint(world: World, random: () => number = Math.random): { 
     if (!others.some((tank) => polygonsIntersect(poly, tankPolygon(tank)))) break;
   }
   return candidate;
+}
+
+/** Put a tank back on the field, repaired, somewhere clear. */
+export function respawnTank(world: World, tank: TankState, random: () => number = Math.random): void {
+  // it's still a wreck while picking the spot, so the wreck doesn't block it
+  Object.assign(tank, spawnPoint(world, random), { damage: 0, hits: 0 });
+  world.lastFired.delete(tank.id);
 }
 
 //#endregion

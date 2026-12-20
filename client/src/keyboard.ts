@@ -23,13 +23,18 @@ export class Keyboard {
     target.addEventListener("keydown", (ev) => {
       // let text fields have their keys (Space, Backspace) as usual
       const typing = ev.target instanceof HTMLInputElement;
-      if (!typing && (ev.code in bindings || ev.code === "Backspace")) ev.preventDefault();
+      // Tab shows the scoreboard rather than moving focus
+      if (!typing && (ev.code in bindings || ev.code === "Backspace" || ev.code === "Tab")) ev.preventDefault();
       this.held.add(ev.code);
       this.onPress?.(ev);
     });
     target.addEventListener("keyup", (ev) => this.held.delete(ev.code));
     // don't leave a tank driving off on its own when the window loses focus
     target.addEventListener("blur", () => this.held.clear());
+  }
+
+  isHeld(code: string): boolean {
+    return this.held.has(code);
   }
 
   /** The held game keys, as a Keys bitmask. */

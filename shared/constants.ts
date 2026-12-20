@@ -31,3 +31,10 @@ export const EXPLOSION_MS = 600;
 export const MAX_NAME_LENGTH = 10;
 export const TANK_COLORS = ["red", "blue", "green", "yellow"] as const;
 export type TankColor = (typeof TANK_COLORS)[number];
+
+/** A destroyed tank can respawn after this long. */
+export const RESPAWN_DELAY_MS = 3000;
+/** Default round length; the server's ROUND_MINUTES setting overrides it, and 0 turns rounds off. */
+export const ROUND_MINUTES = 5;
+/** How long the final scores show between rounds. */
+export const INTERMISSION_MS = 10_000;

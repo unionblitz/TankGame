@@ -54,7 +54,10 @@ export class TouchControls {
   private buttons = 0;
   /** Buttons pressed since the last bits(), so a tap shorter than a step still counts. */
   private tapped = 0;
+  /** The SCORES button toggles the scoreboard. */
+  scoresOpen = false;
   private readonly root: HTMLElement;
+  private readonly scoresButton: HTMLElement;
 
   constructor(parent: HTMLElement = document.body) {
     this.root = document.createElement("div");
@@ -67,7 +70,13 @@ export class TouchControls {
     for (const type of ["touchstart", "touchmove", "touchend"] as const) {
       this.root.addEventListener(type, (ev) => ev.preventDefault(), { passive: false });
     }
-    this.root.append(this.makeStick(), this.makeButton("BOOST", Keys.Boost, "boost"), this.makeButton("FIRE", Keys.Fire, "fire"));
+    this.scoresButton = this.makeScoresButton();
+    this.root.append(
+      this.makeStick(),
+      this.makeButton("BOOST", Keys.Boost, "boost"),
+      this.makeButton("FIRE", Keys.Fire, "fire"),
+      this.scoresButton,
+    );
     parent.append(this.root);
   }
 
@@ -88,6 +97,7 @@ export class TouchControls {
     this.stick = 0;
     this.buttons = 0;
     this.tapped = 0;
+    this.scoresOpen = false;
     for (const el of this.root.querySelectorAll<HTMLElement>(".pressed")) el.classList.remove("pressed");
     const knob = this.root.querySelector<HTMLElement>(".stick-knob");
     if (knob) knob.style.transform = "";
@@ -131,6 +141,18 @@ export class TouchControls {
     base.addEventListener("pointercancel", end);
     base.addEventListener("lostpointercapture", end);
     return base;
+  }
+
+  private makeScoresButton(): HTMLElement {
+    const button = document.createElement("div");
+    button.className = "touch-button scores";
+    button.textContent = "SCORES";
+    button.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      this.scoresOpen = !this.scoresOpen;
+      button.classList.toggle("pressed", this.scoresOpen);
+    });
+    return button;
   }
 
   private makeButton(label: string, bit: number, className: string): HTMLElement {

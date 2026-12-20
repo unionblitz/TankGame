@@ -134,6 +134,45 @@ body {
   background: rgba(30, 80, 200, 0.45);
 }
 
+.touch-button.scores {
+  left: calc(24px + env(safe-area-inset-left));
+  bottom: calc(184px + env(safe-area-inset-bottom));
+  width: auto;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  font-size: 10px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
 .touch-controls .pressed {
   filter: brightness(1.6);
+}
+
+/* --- respawn button, over the field once your tank is destroyed --- */
+
+#respawn {
+  position: absolute;
+  left: 50%;
+  top: 74%;
+  transform: translateX(-50%);
+  padding: 16px 28px;
+  font: 18px "Press Start 2P", Georgia;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+  background: rgba(200, 30, 30, 0.85);
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#respawn[hidden] {
+  display: none;
+}
+
+#respawn:disabled {
+  background: rgba(60, 60, 60, 0.85);
+  cursor: default;
 }

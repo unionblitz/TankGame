@@ -28,7 +28,9 @@ if (production) {
   app.use(vite.middlewares);
 }
 
-const game = new Game();
+// ROUND_MINUTES=0 turns rounds off: one endless game, scores kept until you leave
+const roundMinutes = process.env.ROUND_MINUTES === undefined ? undefined : Number(process.env.ROUND_MINUTES);
+const game = new Game({ roundMinutes });
 
 io.on("connection", (socket) => {
   socket.on("join", (request, reply) => {
@@ -38,6 +40,7 @@ io.on("connection", (socket) => {
     if (typeof reply === "function") reply(result);
   });
   socket.on("input", (inputs) => game.receiveInputs(socket.id, inputs));
+  socket.on("respawn", () => game.respawn(socket.id));
   socket.on("ping", (reply) => typeof reply === "function" && reply());
   socket.on("disconnect", () => game.leave(socket.id));
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TANK_SPEED, TICK_HZ, TICKS_PER_SNAPSHOT } from "../shared/constants.ts";
+import { INTERMISSION_MS, RESPAWN_DELAY_MS, TANK_SPEED, TICK_HZ, TICK_MS, TICKS_PER_SNAPSHOT } from "../shared/constants.ts";
 import { Keys } from "../shared/sim.ts";
 import { cleanName, Game } from "./game.ts";
 
@@ -44,5 +44,86 @@ describe("inputs", () => {
     game.join("a", { name: "A", color: "red" });
     expect(() => game.receiveInputs("a", [null, { seq: "x" }, "junk"])).not.toThrow();
     expect(() => game.receiveInputs("a", "junk")).not.toThrow();
+  });
+});
+
+/** Two tanks facing each other; "a" is above "b" and faces down at it. */
+function duel(options: { roundMinutes?: number } = {}): Game {
+  const game = new Game({ roundMinutes: 0, ...options });
+  game.join("a", { name: "A", color: "red" });
+  game.join("b", { name: "B", color: "blue" });
+  Object.assign(game.world.tanks.get("a")!, { x: 300, y: 200, rot: 0 });
+  Object.assign(game.world.tanks.get("b")!, { x: 300, y: 500, rot: 0 });
+  return game;
+}
+
+function ticks(game: Game, n: number): void {
+  for (let i = 0; i < n; i++) game.tick();
+}
+
+/** "a" holds fire until "b" is destroyed. */
+function destroyB(game: Game): void {
+  let seq = 0;
+  for (let i = 0; i < 20 * TICK_HZ && game.world.tanks.get("b")!.damage < 1; i++) {
+    game.receiveInputs("a", [{ seq: ++seq, keys: Keys.Fire }]);
+    game.tick();
+  }
+  expect(game.world.tanks.get("b")!.damage).toBe(1);
+}
+
+describe("scores and respawning", () => {
+  it("counts kills and deaths", () => {
+    const game = duel();
+    destroyB(game);
+    const [a, b] = game.snapshot().tanks;
+    expect([a!.kills, a!.deaths, b!.kills, b!.deaths]).toEqual([1, 0, 0, 1]);
+    expect(b!.respawnAt).toBe(game.world.time + RESPAWN_DELAY_MS);
+    expect(a!.respawnAt).toBeNull();
+  });
+
+  it("lets a destroyed tank respawn only after the delay", () => {
+    const game = duel();
+    destroyB(game);
+    expect(game.respawn("a")).toBe(false); // not destroyed
+    expect(game.respawn("b")).toBe(false); // too soon
+    ticks(game, Math.ceil(RESPAWN_DELAY_MS / TICK_MS));
+    expect(game.respawn("b")).toBe(true);
+    const b = game.snapshot().tanks.find((t) => t.id === "b")!;
+    expect(b.damage).toBe(0);
+    expect(b.respawnAt).toBeNull();
+    expect(b.deaths).toBe(1); // the score stays
+  });
+});
+
+describe("rounds", () => {
+  it("are off with roundMinutes 0", () => {
+    const game = duel();
+    expect(game.snapshot().round).toEqual({ endsAt: null, over: false, nextAt: null });
+  });
+
+  it("end on time, freeze everyone, then restart with clean scores", () => {
+    const game = duel({ roundMinutes: 0.5 });
+    destroyB(game);
+    const endsAt = game.snapshot().round.endsAt!;
+    expect(endsAt).toBeCloseTo(30_000);
+    ticks(game, Math.ceil((endsAt - game.world.time) / TICK_MS));
+    expect(game.snapshot().round.over).toBe(true);
+
+    // nobody moves or respawns between rounds
+    const a = game.world.tanks.get("a")!;
+    const x = a.x;
+    game.receiveInputs("a", [{ seq: 100000, keys: Keys.Right }]);
+    game.tick();
+    expect(a.x).toBe(x);
+    expect(game.respawn("b")).toBe(false);
+    expect(game.snapshot().tanks.find((t) => t.id === "a")!.ack).toBe(100000);
+
+    ticks(game, Math.ceil(INTERMISSION_MS / TICK_MS));
+    const snap = game.snapshot();
+    expect(snap.round.over).toBe(false);
+    expect(snap.round.endsAt).toBeCloseTo(snap.t + 30_000, -2);
+    for (const tank of snap.tanks) {
+      expect([tank.kills, tank.deaths, tank.damage]).toEqual([0, 0, 0]);
+    }
   });
 });
