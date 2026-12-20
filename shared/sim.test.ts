@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { EXPLOSION_MS, FIRE_COOLDOWN_MS, TANK_SPEED, TICK_HZ, WORLD_WIDTH } from "./constants.ts";
+import { EXPLOSION_MS, FIRE_COOLDOWN_MS, TANK_SPEED, TICK_HZ, TURN_SPEED, WORLD_WIDTH } from "./constants.ts";
 import { bounds, polygonsIntersect, rotatedRect } from "./geometry.ts";
-import { applyInput, createWorld, HitZone, isDestroyed, Keys, respawnTank, stepTank, stepWorld, tankPolygon, type Kill, type TankState, type World } from "./sim.ts";
+import { applyInput, createWorld, HitZone, isDestroyed, Keys, respawnTank, stepTank, stepWorld, tankPolygon, wrapAngle, type Kill, type TankState, type World } from "./sim.ts";
 
 function tank(overrides: Partial<TankState> = {}): TankState {
   return { id: "a", name: "A", color: "red", x: 300, y: 300, rot: 0, damage: 0, hits: 0, ...overrides };
@@ -143,5 +143,52 @@ describe("missiles", () => {
     expect(world.explosions[0]!.x).toBe(WORLD_WIDTH);
     run(world, (EXPLOSION_MS / 1000) * TICK_HZ + 1);
     expect(world.explosions).toHaveLength(0);
+  });
+});
+
+describe("tank-style driving (the 3D client)", () => {
+  const second = TICK_HZ;
+
+  it("drives forward along the hull and turns with left and right", () => {
+    const t = tank({ rot: 0 }); // facing down the field (+y)
+    for (let i = 0; i < second; i++) stepTank(t, Keys.Up, [], 0);
+    expect(t.x).toBeCloseTo(300);
+    expect(t.y).toBeCloseTo(300 + TANK_SPEED);
+
+    for (let i = 0; i < second; i++) stepTank(t, Keys.Right, [], 0);
+    expect(t.rot).toBeCloseTo(wrapAngle(TURN_SPEED));
+    expect(t.y).toBeCloseTo(300 + TANK_SPEED); // turning on the spot doesn't move it
+
+    const before = { x: t.x, y: t.y };
+    stepTank(t, Keys.Down, [], 0);
+    // backwards is away from (-sin rot, cos rot)
+    expect(t.x - before.x).toBeCloseTo((Math.sin(t.rot) * TANK_SPEED) / TICK_HZ);
+    expect(t.y - before.y).toBeCloseTo((-Math.cos(t.rot) * TANK_SPEED) / TICK_HZ);
+  });
+
+  it("points the turret at the aim and fires that way, whatever way the hull faces", () => {
+    const world = createWorld();
+    const shooter = addTank(world, tank({ id: "shooter", x: 300, y: 400, rot: 0 })); // hull faces down
+    const target = addTank(world, tank({ id: "target", x: 700, y: 400 }));
+    applyInput(world, "shooter", Keys.Fire, -Math.PI / 2); // aim right
+    expect(shooter.turret).toBeCloseTo(-Math.PI / 2);
+    expect(shooter.rot).toBe(0);
+    run(world, 120);
+    expect(target.damage).toBeCloseTo(0.15);
+  });
+
+  it("keeps angles in range as a tank keeps turning", () => {
+    expect(wrapAngle(3 * Math.PI)).toBeCloseTo(Math.PI);
+    expect(wrapAngle(-Math.PI / 2 - 4 * Math.PI)).toBeCloseTo(-Math.PI / 2);
+    const t = tank();
+    for (let i = 0; i < 20 * second; i++) stepTank(t, Keys.Left, [], 0);
+    expect(Math.abs(t.rot)).toBeLessThanOrEqual(Math.PI);
+  });
+
+  it("leaves the 2D controls as they were: no aim, no turret", () => {
+    const t = tank();
+    stepTank(t, Keys.Right, []);
+    expect(t.rot).toBeCloseTo(-Math.PI / 2);
+    expect(t.turret).toBeUndefined();
   });
 });

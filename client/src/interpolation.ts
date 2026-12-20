@@ -5,7 +5,12 @@
 
 import { EXPLOSION_MS } from "../../shared/constants.ts";
 import type { Snapshot, TankSnapshot } from "../../shared/protocol.ts";
-import { missilePosition, missileRotation, type ExplosionState, type MissileState } from "../../shared/sim.ts";
+import { missilePosition, missileRotation, wrapAngle, type ExplosionState, type MissileState } from "../../shared/sim.ts";
+
+/** Blend two angles the short way round. */
+export function lerpAngle(a: number, b: number, alpha: number): number {
+  return a + wrapAngle(b - a) * alpha;
+}
 
 export interface DrawnMissile {
   x: number;
@@ -69,7 +74,14 @@ export class SnapshotBuffer {
         .map((tank) => {
           const to = next.get(tank.id)!;
           const nearer = alpha < 0.5 ? tank : to;
-          return { ...nearer, x: tank.x + (to.x - tank.x) * alpha, y: tank.y + (to.y - tank.y) * alpha };
+          const blended = {
+            ...nearer,
+            x: tank.x + (to.x - tank.x) * alpha,
+            y: tank.y + (to.y - tank.y) * alpha,
+            rot: lerpAngle(tank.rot, to.rot, alpha),
+          };
+          if (tank.turret !== undefined && to.turret !== undefined) blended.turret = lerpAngle(tank.turret, to.turret, alpha);
+          return blended;
         });
       // players who joined between the two snapshots
       if (alpha >= 0.5) tanks.push(...newer.tanks.filter((tank) => !older.tanks.some((o) => o.id === tank.id)));

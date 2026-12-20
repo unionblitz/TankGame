@@ -81,6 +81,8 @@ export function drawTank(ctx: CanvasRenderingContext2D, assets: Assets, tank: Ta
       const at = decal.at(decal.sprite);
       blit(ctx, img, decal.sprite, left + at.x, top + at.y);
     }
+    // tanks from the 3D client aim their turret separately from the hull
+    if (tank.turret !== undefined) ctx.rotate(tank.turret - tank.rot);
     blit(ctx, img, GUN, left + GUN.w - 20, top + 39);
   }
   ctx.restore();

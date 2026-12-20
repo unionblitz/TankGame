@@ -1,6 +1,9 @@
 import { Keys } from "../../shared/sim.ts";
 
-const bindings: Record<string, number> = {
+/** Key codes and the Keys bits they hold down. */
+export type Bindings = Record<string, number>;
+
+export const DEFAULT_BINDINGS: Bindings = {
   KeyW: Keys.Up,
   ArrowUp: Keys.Up,
   KeyS: Keys.Down,
@@ -19,12 +22,15 @@ export class Keyboard {
   private held = new Set<string>();
   onPress: ((ev: KeyboardEvent) => void) | null = null;
 
-  constructor(target: Window = window) {
+  private readonly bindings: Bindings;
+
+  constructor(target: Window = window, bindings: Bindings = DEFAULT_BINDINGS) {
+    this.bindings = bindings;
     target.addEventListener("keydown", (ev) => {
       // let text fields have their keys (Space, Backspace) as usual
       const typing = ev.target instanceof HTMLInputElement;
       // Tab shows the scoreboard rather than moving focus
-      if (!typing && (ev.code in bindings || ev.code === "Backspace" || ev.code === "Tab")) ev.preventDefault();
+      if (!typing && (ev.code in this.bindings || ev.code === "Backspace" || ev.code === "Tab")) ev.preventDefault();
       this.held.add(ev.code);
       this.onPress?.(ev);
     });
@@ -40,7 +46,7 @@ export class Keyboard {
   /** The held game keys, as a Keys bitmask. */
   bits(): number {
     let bits = 0;
-    for (const code of this.held) bits |= bindings[code] ?? 0;
+    for (const code of this.held) bits |= this.bindings[code] ?? 0;
     return bits;
   }
 }

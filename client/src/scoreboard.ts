@@ -6,7 +6,8 @@ import type { RoundState, TankSnapshot } from "../../shared/protocol.ts";
 
 const FONT = "'Press Start 2P', Georgia";
 
-const COLORS: Record<TankColor, string> = {
+/** Each tank colour, as drawn in the scoreboard. */
+export const COLORS: Record<TankColor, string> = {
   red: "#e33",
   blue: "#39f",
   green: "#3c3",

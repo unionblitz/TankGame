@@ -1,0 +1,191 @@
+/* The 3D page fills the window instead of keeping the 2D game's 1000x800 box. */
+
+body.three-d {
+  display: block;
+  background: #9fc9ec;
+  font-family: "Press Start 2P", Georgia, monospace;
+  color: #fff;
+}
+
+body.three-d canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  aspect-ratio: auto;
+  box-shadow: none;
+  background: transparent;
+}
+
+#view {
+  touch-action: none;
+}
+
+#hud {
+  pointer-events: none;
+}
+
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  pointer-events: none;
+  background:
+    linear-gradient(#fff, #fff) center / 2px 10px no-repeat,
+    linear-gradient(#fff, #fff) center / 10px 2px no-repeat;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  box-sizing: border-box;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+#crosshair[hidden],
+#hint[hidden] {
+  display: none;
+}
+
+#hit-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(transparent 40%, rgba(255, 0, 0, 0.75));
+  opacity: 0;
+}
+
+#hint {
+  position: fixed;
+  left: 50%;
+  top: 60%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 12px 18px;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 8px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#menu {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 26px;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  background: rgba(20, 24, 18, 0.82);
+  border: 3px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+}
+
+#menu[hidden] {
+  display: none;
+}
+
+#menu h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: #fd2;
+  text-shadow: 3px 3px 0 #000;
+}
+
+#menu h1 span {
+  color: #f63;
+}
+
+#menu label {
+  font-size: 10px;
+  color: #ccc;
+}
+
+#name {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  font: 18px "Press Start 2P", Georgia, monospace; /* 16px or more so iOS doesn't zoom */
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+  background: #000;
+  border: 2px solid #fd2;
+  border-radius: 6px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#colors {
+  display: flex;
+  gap: 12px;
+}
+
+#colors button {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  border: 3px solid transparent;
+  cursor: pointer;
+}
+
+#colors button[aria-checked="true"] {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px #000, 0 0 12px #fff;
+}
+
+#play {
+  padding: 14px 40px;
+  font: 18px "Press Start 2P", Georgia, monospace;
+  color: #fff;
+  background: #c33;
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#play:disabled {
+  background: #555;
+}
+
+#menu-error {
+  margin: 0;
+  min-height: 1em;
+  font-size: 10px;
+  color: #f88;
+}
+
+#menu .help {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.9;
+  color: #bbb;
+}
+
+#menu a {
+  font-size: 9px;
+  color: #8cf;
+}
+
+.touch-only {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .touch-only {
+    display: block;
+  }
+  .desktop-only {
+    display: none;
+  }
+}
+
+body.three-d #respawn {
+  position: fixed;
+  top: 64%;
+}
