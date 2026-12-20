@@ -2,6 +2,9 @@ html,
 body {
   margin: 0;
   height: 100%;
+  /* a fixed-size game: no panning or pinch zoom */
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 body {
@@ -23,8 +26,7 @@ canvas {
 /* --- phones and tablets --- */
 
 body {
-  /* no double-tap zoom, text selection or callouts while playing */
-  touch-action: manipulation;
+  /* no text selection or callouts while playing */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;

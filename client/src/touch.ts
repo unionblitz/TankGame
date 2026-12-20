@@ -30,11 +30,30 @@ export function isTouchDevice(): boolean {
   return touched || matchMedia("(any-pointer: coarse)").matches;
 }
 let touched = false;
-if (typeof window !== "undefined") window.addEventListener("touchstart", () => (touched = true), { passive: true, capture: true });
+if (typeof window !== "undefined") {
+  window.addEventListener("touchstart", () => (touched = true), { passive: true, capture: true });
+  // the page is a fixed-size game, so it should never zoom: no pinch (iOS
+  // gesture events) and no double-tap zoom outside the controls either
+  document.addEventListener("gesturestart", (ev) => ev.preventDefault());
+  document.addEventListener("dblclick", (ev) => ev.preventDefault());
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    "touchend",
+    (ev) => {
+      const now = ev.timeStamp;
+      const typing = ev.target instanceof HTMLInputElement;
+      if (!typing && now - lastTouchEnd < 350) ev.preventDefault();
+      lastTouchEnd = now;
+    },
+    { passive: false },
+  );
+}
 
 export class TouchControls {
   private stick = 0;
   private buttons = 0;
+  /** Buttons pressed since the last bits(), so a tap shorter than a step still counts. */
+  private tapped = 0;
   private readonly root: HTMLElement;
 
   constructor(parent: HTMLElement = document.body) {
@@ -42,13 +61,21 @@ export class TouchControls {
     this.root.className = "touch-controls";
     this.root.hidden = true;
     this.root.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    // Quick repeated taps on FIRE would otherwise count as a double-tap and zoom
+    // the page (iOS Safari ignores touch-action for this). Cancelling the touch
+    // events stops that; the pointer events the controls use still arrive.
+    for (const type of ["touchstart", "touchmove", "touchend"] as const) {
+      this.root.addEventListener(type, (ev) => ev.preventDefault(), { passive: false });
+    }
     this.root.append(this.makeStick(), this.makeButton("BOOST", Keys.Boost, "boost"), this.makeButton("FIRE", Keys.Fire, "fire"));
     parent.append(this.root);
   }
 
   /** The held keys, as a Keys bitmask. */
   bits(): number {
-    return this.stick | this.buttons;
+    const bits = this.stick | this.buttons | this.tapped;
+    this.tapped = 0;
+    return bits;
   }
 
   show(visible: boolean): void {
@@ -60,6 +87,7 @@ export class TouchControls {
   private release(): void {
     this.stick = 0;
     this.buttons = 0;
+    this.tapped = 0;
     for (const el of this.root.querySelectorAll<HTMLElement>(".pressed")) el.classList.remove("pressed");
     const knob = this.root.querySelector<HTMLElement>(".stick-knob");
     if (knob) knob.style.transform = "";
@@ -119,6 +147,7 @@ export class TouchControls {
       ev.preventDefault();
       button.setPointerCapture(ev.pointerId);
       pointers.add(ev.pointerId);
+      this.tapped |= bit;
       update();
     });
     const end = (ev: PointerEvent): void => {
