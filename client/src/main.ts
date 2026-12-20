@@ -5,15 +5,19 @@ import { loadAssets, type Assets } from "./assets.ts";
 import { Connection } from "./connection.ts";
 import { SnapshotBuffer } from "./interpolation.ts";
 import { Keyboard } from "./keyboard.ts";
-import { ChooseTankScreen, drawLoading, NameScreen } from "./menus.ts";
+import { ChooseTankScreen, cleanName, drawLoading, NAME_BOX, NameScreen } from "./menus.ts";
 import { Predictor } from "./prediction.ts";
 import { drawExplosion, drawField, drawMissile, drawStats, drawTank } from "./render.ts";
+import { isTouchDevice, TouchControls } from "./touch.ts";
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById("canvas") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
+const nameForm = document.getElementById("name-form") as HTMLFormElement;
+const nameInput = document.getElementById("name-input") as HTMLInputElement;
 
 const keyboard = new Keyboard();
+const touch = new TouchControls();
 const connection = new Connection(params);
 const snapshots = new SnapshotBuffer();
 const predictor = new Predictor();
@@ -25,7 +29,7 @@ let debug = params.has("debug");
 let assets: Assets | null = null;
 let loaded = 0;
 let screen: "name" | "choose" | "joining" | "playing" = "name";
-const nameScreen = new NameScreen();
+const nameScreen = new NameScreen(isTouchDevice);
 let chooseScreen: ChooseTankScreen | null = null;
 let myId: string | null = null;
 let unsent: Input[] = [];
@@ -34,34 +38,87 @@ let stepTime = 0;
 let lastFrame = performance.now();
 let fps = 0;
 
+function showScreen(next: typeof screen): void {
+  screen = next;
+  const naming = next === "name";
+  nameForm.hidden = !naming;
+  if (!naming) nameInput.blur(); // put the phone keyboard away
+  touch.show(next === "playing" && isTouchDevice());
+}
+
+function afterNameInput(): void {
+  if (!nameScreen.done) return;
+  showScreen("choose");
+  chooseScreen = new ChooseTankScreen(isTouchDevice);
+}
+
+function afterChooseInput(): void {
+  if (chooseScreen?.done && screen === "choose") void join();
+}
+
 keyboard.onPress = (ev) => {
-  if (ev.code === "Backquote") debug = !debug;
+  if (ev.code === "Backquote" && ev.target !== nameInput) debug = !debug;
   if (screen === "name") {
+    // typing into the text field arrives as "input" events; only keys typed elsewhere are handled here
+    if (ev.target === nameInput) return;
     nameScreen.key(ev);
-    if (nameScreen.done) {
-      screen = "choose";
-      chooseScreen = new ChooseTankScreen();
-    }
+    nameInput.value = nameScreen.name;
+    afterNameInput();
   } else if (screen === "choose" && chooseScreen) {
     chooseScreen.key(ev);
-    if (chooseScreen.done) void join();
+    afterChooseInput();
   }
 };
 
+// The name screen's text field. It's invisible, over the drawn name, so that
+// tapping the name on a phone opens the on-screen keyboard. Desktop typing goes
+// through it too while it has focus.
+nameInput.addEventListener("input", () => {
+  nameScreen.name = cleanName(nameInput.value);
+  if (nameInput.value !== nameScreen.name) nameInput.value = nameScreen.name;
+});
+nameForm.addEventListener("submit", (ev) => {
+  ev.preventDefault(); // Enter, or the keyboard's Go key
+  nameScreen.submit();
+  afterNameInput();
+});
+Object.assign(nameForm.style, {
+  left: `${(NAME_BOX.x / WORLD_WIDTH) * 100}%`,
+  top: `${(NAME_BOX.y / WORLD_HEIGHT) * 100}%`,
+  width: `${(NAME_BOX.w / WORLD_WIDTH) * 100}%`,
+  height: `${(NAME_BOX.h / WORLD_HEIGHT) * 100}%`,
+});
+if (!isTouchDevice()) nameInput.focus();
+
+/** A tap or click on the canvas, in the canvas's own 1000x800 coordinates. */
+canvas.addEventListener("click", (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = ((ev.clientX - rect.left) / rect.width) * WORLD_WIDTH;
+  const y = ((ev.clientY - rect.top) / rect.height) * WORLD_HEIGHT;
+  if (screen === "name") {
+    nameScreen.tap(x, y);
+    if (nameScreen.done) afterNameInput();
+    else nameInput.focus(); // anywhere else on the name screen brings the keyboard up
+  } else if (screen === "choose" && chooseScreen) {
+    chooseScreen.tap(x, y);
+    afterChooseInput();
+  }
+});
+
 async function join(): Promise<void> {
   if (!chooseScreen) return;
-  screen = "joining";
+  showScreen("joining");
   const result = await connection.join({ name: nameScreen.name, color: chooseScreen.color });
   if (!result.ok) {
     console.warn(result.error);
-    screen = "name";
     nameScreen.done = false;
+    showScreen("name");
     return;
   }
   myId = result.id;
   predictor.reset();
   unsent = [];
-  screen = "playing";
+  showScreen("playing");
 }
 
 // after a dropped connection the server has forgotten us: join again
@@ -102,7 +159,7 @@ function play(assets: Assets, now: number, frameMs: number): void {
   stepTime += frameMs;
   while (stepTime >= TICK_MS) {
     stepTime -= TICK_MS;
-    const input = predictor.step(keyboard.bits(), otherTanks());
+    const input = predictor.step(keyboard.bits() | touch.bits(), otherTanks());
     if (input) unsent.push(input);
   }
   if (unsent.length > 0 && now - lastSent >= SEND_INTERVAL_MS) {

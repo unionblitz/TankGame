@@ -19,3 +19,119 @@ canvas {
   box-shadow: 0 0 110px rgba(0, 0, 0, 0.85);
   background: #000;
 }
+
+/* --- phones and tablets --- */
+
+body {
+  /* no double-tap zoom, text selection or callouts while playing */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#stage {
+  position: relative;
+}
+
+/* phones: game at the top, so the name stays above the on-screen keyboard
+   and the controls get the space below it */
+@media (any-pointer: coarse) and (orientation: portrait) {
+  body {
+    place-items: start center;
+  }
+}
+
+#name-form {
+  position: absolute;
+  margin: 0;
+}
+
+#name-form[hidden] {
+  display: none;
+}
+
+#name-input {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  font-size: 16px; /* smaller makes iOS zoom in on focus */
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.touch-controls {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.touch-controls[hidden] {
+  display: none;
+}
+
+.touch-controls > * {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stick {
+  left: calc(24px + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+  border: 3px solid rgba(255, 255, 255, 0.45);
+  display: grid;
+  place-items: center;
+}
+
+.stick-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba(255, 255, 0, 0.6);
+  border: 3px solid rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.touch-button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 12px "Press Start 2P", Georgia;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+  border: 3px solid rgba(255, 255, 255, 0.45);
+}
+
+.touch-button.fire {
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 110px;
+  height: 110px;
+  background: rgba(200, 30, 30, 0.45);
+}
+
+.touch-button.boost {
+  right: calc(40px + env(safe-area-inset-right));
+  bottom: calc(150px + env(safe-area-inset-bottom));
+  width: 80px;
+  height: 80px;
+  background: rgba(30, 80, 200, 0.45);
+}
+
+.touch-controls .pressed {
+  filter: brightness(1.6);
+}
