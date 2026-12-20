@@ -16,6 +16,8 @@ Key                       | Action
 <kbd>Space</kbd>          | Fire (hold to keep firing)
 <kbd>`</kbd>              | Show hitboxes and network stats
 
+On a phone or tablet, tap the name line to bring up the keyboard, tap a tank and then PLAY, and drive with the on-screen stick, with FIRE and BOOST buttons on the right. Landscape gives the most room.
+
 ## Running it
 
 You need Node.js 22.18 or newer (Node 24 or 26 LTS recommended). Node runs the TypeScript server directly, so there's no server build step.

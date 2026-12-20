@@ -21,7 +21,9 @@ export class Keyboard {
 
   constructor(target: Window = window) {
     target.addEventListener("keydown", (ev) => {
-      if (ev.code in bindings || ev.code === "Backspace") ev.preventDefault();
+      // let text fields have their keys (Space, Backspace) as usual
+      const typing = ev.target instanceof HTMLInputElement;
+      if (!typing && (ev.code in bindings || ev.code === "Backspace")) ev.preventDefault();
       this.held.add(ev.code);
       this.onPress?.(ev);
     });
