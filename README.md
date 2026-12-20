@@ -4,6 +4,8 @@ A small multiplayer 2D tank shooter. Pick a name and a tank, then destroy the ot
 
 When a tank takes damage, the side that was hit shows damage, an explosion plays, and the tank's health bar fills with red. After seven hits the tank is destroyed and can no longer move or fire.
 
+Each kill scores a point for the shooter and a death for the tank destroyed. After 3 seconds a destroyed tank can respawn, repaired, somewhere clear. Rounds last 5 minutes: the clock is at the top of the field, and when it runs out the final scores show for 10 seconds, then everyone's score is cleared and every tank is put back on the field for the next round.
+
 ### Game controls
 
 Key                       | Action
@@ -14,9 +16,11 @@ Key                       | Action
 <kbd>D</kbd> / <kbd>→</kbd> | Right
 <kbd>Shift</kbd>          | Speed boost
 <kbd>Space</kbd>          | Fire (hold to keep firing)
+<kbd>Tab</kbd>            | Show the scoreboard (hold)
+<kbd>Enter</kbd> / <kbd>R</kbd> | Respawn, once your tank is destroyed
 <kbd>`</kbd>              | Show hitboxes and network stats
 
-On a phone or tablet, tap the name line to bring up the keyboard, tap a tank and then PLAY, and drive with the on-screen stick, with FIRE and BOOST buttons on the right. Landscape gives the most room.
+On a phone or tablet, tap the name line to bring up the keyboard, tap a tank and then PLAY, and drive with the on-screen stick, with FIRE and BOOST buttons on the right. SCORES (above the stick) opens and closes the scoreboard, and a RESPAWN button appears when your tank is destroyed. Landscape gives the most room.
 
 ## Running it
 
@@ -33,6 +37,8 @@ For a deployment:
 npm run build      # bundles the client into dist/client
 npm start          # serves the game and dist/client on $PORT (default 1337)
 ```
+
+Set `ROUND_MINUTES` to change the round length, e.g. `ROUND_MINUTES=10 npm start`, or `ROUND_MINUTES=0` for one endless round where scores last until a player leaves.
 
 Other players on your network can join at `http://<your IP>:1337`; you may need to allow the port through your firewall.
 

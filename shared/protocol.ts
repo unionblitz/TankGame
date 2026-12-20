@@ -6,6 +6,19 @@ import type { ExplosionState, Input, MissileState, TankState } from "./sim.ts";
 export interface TankSnapshot extends TankState {
   /** Last input seq of this tank's player that the server has applied. */
   ack: number;
+  kills: number;
+  deaths: number;
+  /** Server sim time this tank may respawn from, while it's destroyed. */
+  respawnAt: number | null;
+}
+
+export interface RoundState {
+  /** Server sim time the round ends, or null when rounds are off. */
+  endsAt: number | null;
+  /** Between rounds: final scores are up and tanks can't move. */
+  over: boolean;
+  /** While over, the server sim time the next round starts. */
+  nextAt: number | null;
 }
 
 export interface Snapshot {
@@ -14,6 +27,7 @@ export interface Snapshot {
   tanks: TankSnapshot[];
   missiles: MissileState[];
   explosions: ExplosionState[];
+  round: RoundState;
 }
 
 export interface JoinRequest {
@@ -31,6 +45,8 @@ export interface ClientToServerEvents {
   join: (request: JoinRequest, reply: (result: JoinResult) => void) => void;
   /** Inputs since the last batch, oldest first. */
   input: (inputs: Input[]) => void;
+  /** Bring our destroyed tank back, once its respawn delay is up. */
+  respawn: () => void;
   /** Round-trip measurement for the on-screen ping. */
   ping: (reply: () => void) => void;
 }
