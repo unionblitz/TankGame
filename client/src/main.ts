@@ -6,6 +6,7 @@ import { Connection } from "./connection.ts";
 import { SnapshotBuffer } from "./interpolation.ts";
 import { Keyboard } from "./keyboard.ts";
 import { ChooseTankScreen, cleanName, drawLoading, NAME_BOX, NameScreen } from "./menus.ts";
+import { lockLandscape } from "./orientation.ts";
 import { Predictor } from "./prediction.ts";
 import { drawRoundClock, drawScoreboard } from "./scoreboard.ts";
 import { drawExplosion, drawField, drawMissile, drawStats, drawTank } from "./render.ts";
@@ -64,7 +65,10 @@ function afterNameInput(): void {
 }
 
 function afterChooseInput(): void {
-  if (chooseScreen?.done && screen === "choose") void join();
+  if (chooseScreen?.done && screen === "choose") {
+    void lockLandscape();
+    void join();
+  }
 }
 
 keyboard.onPress = (ev) => {

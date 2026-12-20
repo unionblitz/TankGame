@@ -12,6 +12,7 @@ import { Connection } from "../connection.ts";
 import { SnapshotBuffer } from "../interpolation.ts";
 import { Keyboard, type Bindings } from "../keyboard.ts";
 import { cleanName } from "../menus.ts";
+import { lockLandscape } from "../orientation.ts";
 import { Predictor } from "../prediction.ts";
 import { COLORS } from "../scoreboard.ts";
 import { isTouchDevice, TouchControls } from "../touch.ts";
@@ -117,6 +118,7 @@ menu.addEventListener("submit", (ev) => {
   }
   localStorage.setItem("tank3d.name", name);
   localStorage.setItem("tank3d.color", color);
+  void lockLandscape();
   void join();
 });
 
