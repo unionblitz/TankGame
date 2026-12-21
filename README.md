@@ -22,6 +22,21 @@ Key                       | Action
 
 On a phone or tablet, tap the name line to bring up the keyboard, tap a tank and then PLAY, and drive with the on-screen stick, with FIRE and BOOST buttons on the right. SCORES (above the stick) opens and closes the scoreboard, and a RESPAWN button appears when your tank is destroyed. Landscape gives the most room.
 
+### 3D first-person version (prototype)
+
+Open **/3d.html** (for example http://localhost:1337/3d.html) for a low-poly first-person view of the same game, built with Three.js. It plays on the same server, so 2D and 3D players are in the same match.
+
+Key                       | Action
+------------------------- | ------------
+<kbd>W</kbd> / <kbd>S</kbd> | Drive forward / back
+<kbd>A</kbd> / <kbd>D</kbd> | Turn the tank
+Mouse (click to capture it) | Aim the turret; <kbd>Esc</kbd> lets the mouse go
+<kbd>←</kbd> / <kbd>→</kbd> | Aim the turret without a mouse
+Click / <kbd>Space</kbd>   | Fire
+<kbd>Shift</kbd>, <kbd>Tab</kbd>, <kbd>Enter</kbd> | Boost, scoreboard, respawn, as in 2D
+
+On a phone the stick drives (up/down forward and back, left/right turn), dragging anywhere else on the screen aims, and FIRE, BOOST and SCORES work as in 2D.
+
 ## Running it
 
 You need Node.js 22.18 or newer (Node 24 or 26 LTS recommended). Node runs the TypeScript server directly, so there's no server build step.

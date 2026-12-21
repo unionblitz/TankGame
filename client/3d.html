@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Tank Game 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  </head>
+  <body class="three-d">
+    <canvas id="view"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="crosshair" hidden></div>
+    <div id="hit-flash"></div>
+    <p id="hint" hidden>CLICK TO AIM WITH THE MOUSE</p>
+
+    <form id="menu" autocomplete="off">
+      <h1>TANK GAME <span>3D</span></h1>
+      <label for="name">YOUR NAME</label>
+      <input
+        id="name"
+        type="text"
+        maxlength="10"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        enterkeyhint="go"
+      />
+      <div id="colors" role="radiogroup" aria-label="Tank colour"></div>
+      <button id="play" type="submit">PLAY</button>
+      <p id="menu-error" role="alert"></p>
+      <p class="help desktop-only">
+        W/S drive · A/D turn the tank · mouse aims the turret<br />
+        CLICK or SPACE fire · SHIFT boost · TAB scores · ←/→ turn the turret
+      </p>
+      <p class="help touch-only">Stick drives · drag anywhere to aim · FIRE shoots</p>
+      <a href="/">play the 2D version</a>
+    </form>
+
+    <button id="respawn" type="button" hidden>RESPAWN</button>
+    <script type="module" src="/src/3d/main.ts"></script>
+  </body>
+</html>

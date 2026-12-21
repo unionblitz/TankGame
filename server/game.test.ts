@@ -28,6 +28,18 @@ describe("inputs", () => {
     expect(snapshot!.tanks[0]!.ack).toBe(2);
   });
 
+  it("aims the turret from the 3D client, and ignores an aim that isn't a number", () => {
+    const game = new Game();
+    game.join("a", { name: "A", color: "red" });
+    game.receiveInputs("a", [{ seq: 1, keys: 0, aim: 1.25 }]);
+    game.tick();
+    expect(game.world.tanks.get("a")!.turret).toBeCloseTo(1.25);
+    game.receiveInputs("a", [{ seq: 2, keys: 0, aim: "left" as never }, { seq: 3, keys: 0, aim: Infinity }]);
+    game.tick();
+    game.tick();
+    expect(game.world.tanks.get("a")!.turret).toBeCloseTo(1.25);
+  });
+
   it("won't let a client move faster by sending extra inputs", () => {
     const game = new Game();
     game.join("a", { name: "A", color: "red" });

@@ -18,6 +18,7 @@ export class Predictor {
   private pending: Input[] = [];
   private seq = 0;
   private lastKeys = 0;
+  private lastAim: number | undefined = undefined;
   /** Drawn position = predicted position + this; decays to zero. */
   private error = { x: 0, y: 0 };
 
@@ -25,19 +26,24 @@ export class Predictor {
     this.tank = null;
     this.pending = [];
     this.lastKeys = 0;
+    this.lastAim = undefined;
     this.error = { x: 0, y: 0 };
   }
 
-  /** Run one fixed step with the held keys. Returns the input to send, if any. */
-  step(keys: number, others: readonly TankState[]): Input | null {
+  /**
+   * Run one fixed step with the held keys, and the turret aim for tank-style
+   * driving (see Input). Returns the input to send, if any.
+   */
+  step(keys: number, others: readonly TankState[], aim?: number): Input | null {
     if (!this.tank) return null;
-    // nothing held now or last step: nothing to tell the server
-    if (keys === 0 && this.lastKeys === 0) return null;
+    // nothing held now or last step, and the turret hasn't moved: nothing to tell the server
+    if (keys === 0 && this.lastKeys === 0 && aim === this.lastAim) return null;
     this.lastKeys = keys;
+    this.lastAim = aim;
 
-    const input = { seq: ++this.seq, keys };
+    const input: Input = aim === undefined ? { seq: ++this.seq, keys } : { seq: ++this.seq, keys, aim };
     this.pending.push(input);
-    stepTank(this.tank, keys, others);
+    stepTank(this.tank, keys, others, aim);
     return input;
   }
 
@@ -47,7 +53,7 @@ export class Predictor {
 
     this.pending = this.pending.filter((input) => input.seq > server.ack);
     const tank: TankState = { ...server };
-    for (const input of this.pending) stepTank(tank, input.keys, others);
+    for (const input of this.pending) stepTank(tank, input.keys, others, input.aim);
     this.tank = tank;
 
     if (before) {

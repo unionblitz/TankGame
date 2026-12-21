@@ -96,7 +96,8 @@ export class Game {
       // ignore replays and anything out of order
       const newest = player.queue.at(-1)?.seq ?? player.lastSeq;
       if (input.seq <= newest) continue;
-      player.queue.push({ seq: input.seq, keys: input.keys });
+      const aim = typeof input.aim === "number" && Number.isFinite(input.aim) ? input.aim : undefined;
+      player.queue.push(aim === undefined ? { seq: input.seq, keys: input.keys } : { seq: input.seq, keys: input.keys, aim });
     }
     if (player.queue.length > MAX_QUEUED_INPUTS) player.queue.splice(0, player.queue.length - MAX_QUEUED_INPUTS);
   }
@@ -110,7 +111,7 @@ export class Game {
       while (player.budget >= 1 && player.queue.length > 0) {
         const input = player.queue.shift()!;
         // between rounds, inputs are still acknowledged but nothing moves
-        if (!this.roundOver) applyInput(this.world, id, input.keys);
+        if (!this.roundOver) applyInput(this.world, id, input.keys, input.aim);
         player.lastSeq = input.seq;
         player.budget -= 1;
       }

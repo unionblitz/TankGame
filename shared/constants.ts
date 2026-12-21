@@ -17,6 +17,8 @@ export const TANK_HEIGHT = 112;
 /** Pixels per second; the original game moved 1px a frame at 60fps. */
 export const TANK_SPEED = 60;
 export const BOOST_MULTIPLIER = 3;
+/** Radians per second a tank turns with tank-style driving (the 3D client). */
+export const TURN_SPEED = Math.PI * 0.6;
 
 /** Pixels per second; the original moved 4.5px per 66Hz tick. */
 export const MISSILE_SPEED = 297;

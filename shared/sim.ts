@@ -13,6 +13,7 @@ import {
   TANK_SPEED,
   TANK_WIDTH,
   TICK_MS,
+  TURN_SPEED,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   type TankColor,
@@ -30,10 +31,18 @@ export const Keys = {
   Fire: 32,
 } as const;
 
-/** One fixed step of a player's input. `keys` is a bitmask of Keys. */
+/**
+ * One fixed step of a player's input. `keys` is a bitmask of Keys.
+ *
+ * With `aim` (the 3D client), the tank drives like a real tank: Up and Down
+ * go forward and back along the hull, Left and Right turn it, and the turret
+ * points at `aim` (a world rotation, like `rot`) and fires that way. Without
+ * it, the keys pick one of 8 directions and the gun faces the way it drives.
+ */
 export interface Input {
   seq: number;
   keys: number;
+  aim?: number;
 }
 
 //#endregion
@@ -55,6 +64,8 @@ export interface TankState {
   damage: number;
   /** Bitmask of the damage decals to show; see HitZone. */
   hits: number;
+  /** Where the turret points, for tanks aimed separately from the hull (see Input.aim). */
+  turret?: number;
 }
 
 /** Which corner of the tank (in the sprite's own frame) a missile hit. */
@@ -94,13 +105,30 @@ function heading(keys: number): { dx: number; dy: number; rot: number } | null {
   return null;
 }
 
+/** Keep an angle in (-PI, PI], so it doesn't grow without bound as a tank turns. */
+export function wrapAngle(a: number): number {
+  const wrapped = a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
+  return wrapped === -Math.PI ? Math.PI : wrapped;
+}
+
+/** Tank-style driving: forward/back along the hull, and turning. Null when nothing is held. */
+function drive(tank: TankState, keys: number): { dx: number; dy: number; rot: number } | null {
+  const forward = Number((keys & Keys.Up) !== 0) - Number((keys & Keys.Down) !== 0);
+  const turn = Number((keys & Keys.Right) !== 0) - Number((keys & Keys.Left) !== 0);
+  if (forward === 0 && turn === 0) return null;
+  const rot = wrapAngle(tank.rot + (turn * TURN_SPEED * TICK_MS) / 1000);
+  return { dx: -Math.sin(rot) * forward, dy: Math.cos(rot) * forward, rot };
+}
+
 /**
  * Move a tank for one fixed step. Destroyed tanks don't move (issue #1).
- * A move that would overlap another living tank is undone.
+ * A move that would overlap another living tank is undone. With `aim`, the
+ * tank drives tank-style and its turret turns to `aim` (see Input).
  */
-export function stepTank(tank: TankState, keys: number, others: readonly TankState[]): void {
+export function stepTank(tank: TankState, keys: number, others: readonly TankState[], aim?: number): void {
   if (isDestroyed(tank)) return;
-  const dir = heading(keys);
+  if (aim !== undefined) tank.turret = wrapAngle(aim);
+  const dir = aim === undefined ? heading(keys) : drive(tank, keys);
   if (!dir) return;
 
   const step = (TANK_SPEED * ((keys & Keys.Boost) !== 0 ? BOOST_MULTIPLIER : 1) * TICK_MS) / 1000;
@@ -204,11 +232,12 @@ export function createWorld(): World {
 }
 
 /** Apply one input from a player: movement, and firing if the gun is ready. */
-export function applyInput(world: World, tankId: string, keys: number): void {
+export function applyInput(world: World, tankId: string, keys: number, aim?: number): void {
   const tank = world.tanks.get(tankId);
   if (!tank) return;
 
-  stepTank(tank, keys, [...world.tanks.values()]);
+  stepTank(tank, keys, [...world.tanks.values()], aim);
+  const gun = tank.turret ?? tank.rot;
 
   if ((keys & Keys.Fire) !== 0 && !isDestroyed(tank)) {
     const last = world.lastFired.get(tankId) ?? -Infinity;
@@ -219,8 +248,8 @@ export function applyInput(world: World, tankId: string, keys: number): void {
         owner: tankId,
         x0: tank.x,
         y0: tank.y,
-        vx: -Math.sin(tank.rot) * MISSILE_SPEED,
-        vy: Math.cos(tank.rot) * MISSILE_SPEED,
+        vx: -Math.sin(gun) * MISSILE_SPEED,
+        vy: Math.cos(gun) * MISSILE_SPEED,
         t0: world.time,
       });
     }

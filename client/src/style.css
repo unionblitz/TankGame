@@ -36,14 +36,6 @@ body {
   position: relative;
 }
 
-/* phones: game at the top, so the name stays above the on-screen keyboard
-   and the controls get the space below it */
-@media (any-pointer: coarse) and (orientation: portrait) {
-  body {
-    place-items: start center;
-  }
-}
-
 #name-form {
   position: absolute;
   margin: 0;
@@ -175,4 +167,55 @@ body {
 #respawn:disabled {
   background: rgba(60, 60, 60, 0.85);
   cursor: default;
+}
+
+/* --- phones play in landscape: cover the game while the phone is upright --- */
+
+#rotate-device {
+  display: none;
+}
+
+@media (any-pointer: coarse) and (orientation: portrait) {
+  #rotate-device {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 28px;
+    padding: 24px;
+    background: rgba(10, 12, 8, 0.94);
+    color: #fff;
+    font: 14px/1.8 "Press Start 2P", Georgia, monospace;
+    text-align: center;
+  }
+
+  #rotate-device p {
+    margin: 0;
+    max-width: 16em;
+  }
+
+  /* a phone outline that tips over onto its side */
+  .rotate-icon {
+    width: 56px;
+    height: 96px;
+    border: 5px solid #fd2;
+    border-radius: 10px;
+    animation: rotate-device 2s ease-in-out infinite;
+  }
+}
+
+@keyframes rotate-device {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  50%,
+  80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
 }
