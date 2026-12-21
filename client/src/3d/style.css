@@ -189,3 +189,11 @@ body.three-d #respawn {
   position: fixed;
   top: 64%;
 }
+
+/* the minimap has the top-left corner here, so sound goes top-right under the stats */
+body.three-d .mute-button {
+  position: fixed;
+  left: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  top: calc(48px + env(safe-area-inset-top));
+}

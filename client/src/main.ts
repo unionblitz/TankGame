@@ -1,6 +1,7 @@
 import "./style.css";
-import { TICK_MS, WORLD_HEIGHT, WORLD_WIDTH } from "../../shared/constants.ts";
-import type { Input, TankState } from "../../shared/sim.ts";
+import { FIRE_COOLDOWN_MS, TICK_MS, WORLD_HEIGHT, WORLD_WIDTH } from "../../shared/constants.ts";
+import { isDestroyed, Keys, type Input, type TankState } from "../../shared/sim.ts";
+import { Sfx } from "./audio.ts";
 import { loadAssets, type Assets } from "./assets.ts";
 import { Connection } from "./connection.ts";
 import { SnapshotBuffer } from "./interpolation.ts";
@@ -9,6 +10,7 @@ import { ChooseTankScreen, cleanName, drawLoading, NAME_BOX, NameScreen } from "
 import { lockLandscape } from "./orientation.ts";
 import { Predictor } from "./prediction.ts";
 import { drawRoundClock, drawScoreboard } from "./scoreboard.ts";
+import { LocalGun, playSoundEvents, soundEvents } from "./sound-events.ts";
 import { drawExplosion, drawField, drawMissile, drawStats, drawTank } from "./render.ts";
 import { isTouchDevice, TouchControls } from "./touch.ts";
 
@@ -24,6 +26,9 @@ const touch = new TouchControls();
 const connection = new Connection(params);
 const snapshots = new SnapshotBuffer();
 const predictor = new Predictor();
+const sfx = new Sfx();
+sfx.addMuteButton(document.getElementById("stage")!);
+const gun = new LocalGun();
 
 /** Send inputs about 30 times a second rather than every step. */
 const SEND_INTERVAL_MS = 1000 / 30;
@@ -40,6 +45,9 @@ let lastSent = 0;
 let stepTime = 0;
 let lastFrame = performance.now();
 let fps = 0;
+/** Sim time of our own fixed steps, for the local gun cooldown. */
+let stepClock = 0;
+let throttle = 0;
 
 function showScreen(next: typeof screen): void {
   screen = next;
@@ -134,6 +142,7 @@ async function join(): Promise<void> {
   }
   myId = result.id;
   predictor.reset();
+  gun.reset();
   unsent = [];
   showScreen("playing");
 }
@@ -148,6 +157,7 @@ function otherTanks(): TankState[] {
 }
 
 connection.onSnapshot = (snapshot) => {
+  if (screen === "playing") playSoundEvents(sfx, soundEvents(snapshots.latest, snapshot, myId));
   snapshots.add(snapshot);
   const mine = snapshot.tanks.find((tank) => tank.id === myId);
   if (mine) predictor.reconcile(mine, otherTanks());
@@ -167,6 +177,7 @@ function frame(now: number): void {
   } else {
     play(assets, now, frameMs);
   }
+  if (screen !== "playing") sfx.engineUpdate(0, false);
 
   requestAnimationFrame(frame);
 }
@@ -194,6 +205,11 @@ function play(assets: Assets, now: number, frameMs: number): void {
     const keys = round.over ? 0 : keyboard.bits() | touch.bits();
     const input = predictor.step(keys, otherTanks());
     if (input) unsent.push(input);
+    stepClock += TICK_MS;
+    const alive = !!predictor.tank && !isDestroyed(predictor.tank);
+    if (gun.step(stepClock, alive && (keys & Keys.Fire) !== 0, FIRE_COOLDOWN_MS)) sfx.fire(undefined, true);
+    const driving = (keys & (Keys.Up | Keys.Down | Keys.Left | Keys.Right)) !== 0;
+    throttle = driving ? ((keys & Keys.Boost) !== 0 ? 1.5 : 1) : 0;
   }
   if (unsent.length > 0 && now - lastSent >= SEND_INTERVAL_MS) {
     connection.sendInputs(unsent);
@@ -205,6 +221,8 @@ function play(assets: Assets, now: number, frameMs: number): void {
   const renderTime = connection.clock.renderTime(now, frameMs);
   const world = snapshots.sample(renderTime);
   const mine = predictor.drawn();
+  sfx.setListener(mine);
+  sfx.engineUpdate(throttle, !!mine && !isDestroyed(mine));
 
   drawField(ctx, assets);
   ctx.strokeStyle = "#000";

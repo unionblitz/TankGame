@@ -6,8 +6,9 @@
 import "../style.css";
 import "./style.css";
 import * as THREE from "three";
-import { TANK_COLORS, TICK_MS, type TankColor } from "../../../shared/constants.ts";
+import { FIRE_COOLDOWN_MS, TANK_COLORS, TICK_MS, type TankColor } from "../../../shared/constants.ts";
 import { isDestroyed, Keys, wrapAngle, type Input, type TankState } from "../../../shared/sim.ts";
+import { Sfx } from "../audio.ts";
 import { Connection } from "../connection.ts";
 import { SnapshotBuffer } from "../interpolation.ts";
 import { Keyboard, type Bindings } from "../keyboard.ts";
@@ -15,6 +16,7 @@ import { cleanName } from "../menus.ts";
 import { lockLandscape } from "../orientation.ts";
 import { Predictor } from "../prediction.ts";
 import { COLORS } from "../scoreboard.ts";
+import { LocalGun, playSoundEvents, soundEvents } from "../sound-events.ts";
 import { isTouchDevice, TouchControls } from "../touch.ts";
 import { Hud } from "./hud.ts";
 import { EYE_HEIGHT, World3D } from "./scene.ts";
@@ -62,6 +64,9 @@ const connection = new Connection(params);
 const snapshots = new SnapshotBuffer();
 const predictor = new Predictor();
 const hud = new Hud(hudCanvas);
+const sfx = new Sfx();
+sfx.addMuteButton(document.body);
+const gun = new LocalGun();
 
 const groundTexture = await new THREE.TextureLoader().loadAsync("/img/mud_bg.jpg").catch(() => null);
 const world = new World3D(view, { lowPower: touch }, groundTexture);
@@ -79,6 +84,9 @@ let fps = 60;
 let lastDamage = 0;
 let wasDestroyed = false;
 let flash = 0;
+/** Sim time of our own fixed steps, for the local gun cooldown. */
+let stepClock = 0;
+let throttle = 0;
 
 //#region menu
 
@@ -137,6 +145,7 @@ async function join(): Promise<void> {
   }
   myId = result.id;
   predictor.reset();
+  gun.reset();
   unsent = [];
   wasDestroyed = false;
   aimFromHull = true;
@@ -248,6 +257,7 @@ function otherTanks(): TankState[] {
 }
 
 connection.onSnapshot = (snapshot) => {
+  if (screen === "playing") playSoundEvents(sfx, soundEvents(snapshots.latest, snapshot, myId));
   snapshots.add(snapshot);
   const mine = snapshot.tanks.find((tank) => tank.id === myId);
   if (mine) predictor.reconcile(mine, otherTanks());
@@ -287,6 +297,7 @@ function frame(now: number): void {
     // the arena slowly turning behind the menu
     placeCamera(null, now);
     world.setTanks(snapshots.latest?.tanks ?? [], now, null);
+    sfx.engineUpdate(0, false);
   }
   world.render();
   requestAnimationFrame(frame);
@@ -311,6 +322,11 @@ function play(now: number, frameMs: number): void {
     const keys = round.over ? 0 : keyboard.bits() | touchControls.bits() | (mouseFire ? Keys.Fire : 0);
     const input = predictor.step(keys, otherTanks(), aim);
     if (input) unsent.push(input);
+    stepClock += TICK_MS;
+    const alive = !!predictor.tank && !isDestroyed(predictor.tank);
+    if (gun.step(stepClock, alive && (keys & Keys.Fire) !== 0, FIRE_COOLDOWN_MS)) sfx.fire(undefined, true);
+    const driving = (keys & (Keys.Up | Keys.Down | Keys.Left | Keys.Right)) !== 0;
+    throttle = driving ? ((keys & Keys.Boost) !== 0 ? 1.5 : 1) : 0;
   }
   if (unsent.length > 0 && now - lastSent >= SEND_INTERVAL_MS) {
     connection.sendInputs(unsent);
@@ -330,6 +346,8 @@ function play(now: number, frameMs: number): void {
   world.setMissiles(sampled.missiles);
   world.setExplosions(sampled.explosions);
   placeCamera(me, now);
+  sfx.setListener(me && { x: me.x, y: me.y, facing: aim });
+  sfx.engineUpdate(throttle, !!me && !isDestroyed(me));
 
   // red flash when we're hit; look along the hull again after respawning
   if (me) {

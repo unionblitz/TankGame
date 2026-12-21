@@ -219,3 +219,27 @@ body {
     transform: rotate(0deg);
   }
 }
+
+/* --- sound on/off --- */
+
+.mute-button {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 10;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mute-button:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
